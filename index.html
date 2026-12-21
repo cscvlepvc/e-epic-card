@@ -317,9 +317,9 @@
       const CARD_W = 1011;
       const CARD_H = 638;
 
-      // Default Front (बिना QR) और Back (QR कोड वाला) बैकग्राउंड इमेज
-      const DEFAULT_FRONT_SRC = 'DocScanner 21 Dec 2026 4-49 pm(1).jpg.jpeg';
-      const DEFAULT_BACK_SRC = 'DocScanner 21 Dec 2026 4-49 pm.jpg.jpeg';
+      // Repo में अपलोड की गई फ़ाइलों के नाम (fallback भी शामिल)
+      const FRONT_CANDIDATES = ['./front-bg.jpg', './front-bg.jpeg', './front.jpg'];
+      const BACK_CANDIDATES = ['./back-bg.jpg', './back-bg.jpeg', './back-bg-jpg', './back.jpg'];
 
       const frontCanvas = document.getElementById('frontCanvas');
       const backCanvas = document.getElementById('backCanvas');
@@ -332,7 +332,6 @@
         photo: null
       };
 
-      // Toast notification
       let toastTimer = null;
       function showToast(msg, isError = false) {
         const el = document.getElementById('toast');
@@ -345,7 +344,7 @@
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => {
           el.classList.add('opacity-0', 'translate-y-2');
-        }, 2800);
+        }, 3200);
       }
 
       function val(id) {
@@ -434,7 +433,6 @@
         ctx.restore();
       }
 
-      // बैक साइड पर नया असली और स्कैन होने वाला QR कोड बनाना
       function drawScannableQR(ctx) {
         if (typeof window.qrcode !== 'function') return;
 
@@ -444,7 +442,6 @@
         const gender = val('gender');
         const dob = val('dob');
 
-        // अगर डिटेल भरी है तो वही QR में आएगी, वरना बाय डिफ़ॉल्ट स्कैन होने वाला ECI लिंक
         let qrPayload = 'https://voters.eci.gov.in/';
         if (epicNo || nameEn || fatherEn || dob) {
           const parts = [];
@@ -461,7 +458,6 @@
           qr.addData(qrPayload);
           qr.make();
 
-          // पुराने QR बॉक्स को पूरी तरह सफेद बैकग्राउंड से ढक दें
           const boxX = 38;
           const boxY = 142;
           const boxW = 276;
@@ -502,7 +498,7 @@
         if (state.frontBg) {
           drawImageCover(fCtx, state.frontBg, 0, 0, CARD_W, CARD_H);
         } else {
-          drawPlaceholderBg(fCtx, 'फ्रंट इमेज लोड हो रही है...');
+          drawPlaceholderBg(fCtx, 'फ्रंट इमेज नहीं मिली (front-bg.jpg चेक करें)');
         }
 
         const ftx = num('ftx');
@@ -518,7 +514,6 @@
         const gender = val('gender');
         const dob = val('dob');
 
-        // Main Color Photo
         const px = 36 + pxOff;
         const py = 240 + pyOff;
         const pw = 246;
@@ -533,7 +528,6 @@
           drawPhotoPlaceholder(fCtx, px, py, pw, ph, false);
         }
 
-        // Mini Grayscale Ghost Photo (Right side)
         const gx = 856;
         const gy = 172;
         const gw = 88;
@@ -547,7 +541,6 @@
           drawPhotoPlaceholder(fCtx, gx, gy, gw, gh, true);
         }
 
-        // EPIC Number (Top-left & Vertical next to ghost photo)
         if (epicNo) {
           fCtx.save();
           fCtx.textAlign = 'left';
@@ -621,10 +614,9 @@
         if (state.backBg) {
           drawImageCover(bCtx, state.backBg, 0, 0, CARD_W, CARD_H);
         } else {
-          drawPlaceholderBg(bCtx, 'बैक इमेज लोड हो रही है...');
+          drawPlaceholderBg(bCtx, 'बैक इमेज नहीं मिली (back-bg.jpg चेक करें)');
         }
 
-        // पुराना QR बदलकर नया स्कैन होने वाला QR कोड बनाएँ
         drawScannableQR(bCtx);
 
         const btx = num('btx');
@@ -786,23 +778,35 @@
         }
       }
 
-      function loadDefaultTemplates() {
-        const fImg = new Image();
-        fImg.onload = () => {
-          state.frontBg = fImg;
-          renderFront();
+      function loadImageFromCandidates(candidates, label, onSuccess) {
+        let index = 0;
+        const tryNext = () => {
+          if (index >= candidates.length) {
+            showToast(label + ' इमेज लोड नहीं हो सकी (फ़ाइल नाम चेक करें)', true);
+            renderAll();
+            return;
+          }
+          const src = candidates[index++];
+          const img = new Image();
+          img.onload = () => onSuccess(img, src);
+          img.onerror = tryNext;
+          img.src = encodeURI(src) + '?v=' + Date.now();
         };
-        fImg.src = encodeURI(DEFAULT_FRONT_SRC);
-
-        const bImg = new Image();
-        bImg.onload = () => {
-          state.backBg = bImg;
-          renderBack();
-        };
-        bImg.src = encodeURI(DEFAULT_BACK_SRC);
+        tryNext();
       }
 
-      // Direct Download
+      function loadDefaultTemplates() {
+        loadImageFromCandidates(FRONT_CANDIDATES, 'फ्रंट', (img) => {
+          state.frontBg = img;
+          renderFront();
+        });
+
+        loadImageFromCandidates(BACK_CANDIDATES, 'बैक', (img) => {
+          state.backBg = img;
+          renderBack();
+        });
+      }
+
       function downloadCanvas(canvas, filename) {
         const clickLink = (href) => {
           const a = document.createElement('a');
@@ -833,11 +837,10 @@
           }
         } catch (err) {
           console.error(err);
-          showToast('डाउनलोड में समस्या आई (कृपया इसे लोकल सर्वर या GitHub Pages पर चलाएँ)', true);
+          showToast('डाउनलोड में समस्या आई', true);
         }
       }
 
-      // Single Photo Upload
       document.getElementById('photoInput').addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
@@ -861,7 +864,6 @@
         showToast('फ़ोटो हट गई');
       });
 
-      // Form Fields Live Update
       const fieldIds = [
         'epicNo', 'nameHi', 'nameEn', 'fatherHi', 'fatherEn',
         'gender', 'dob', 'addressHi', 'addressEn', 'eroHi', 'eroEn', 'downloadDate'
@@ -885,7 +887,6 @@
         showToast('सभी फ़ील्ड साफ हो गए');
       });
 
-      // Position Sliders
       ['ftx', 'fty', 'px', 'py', 'btx', 'bty'].forEach((id) => {
         const el = document.getElementById(id);
         const span = document.getElementById(id + 'Val');
@@ -907,7 +908,6 @@
         renderAll();
       });
 
-      // Download Buttons
       document.getElementById('downloadFrontBtn').addEventListener('click', () => {
         const epic = (val('epicNo') || 'e-EPIC').toUpperCase();
         downloadCanvas(frontCanvas, epic + '_Front.png');
@@ -938,7 +938,6 @@
         downloadCanvas(merged, epic + '_Front_Back_Print.png');
       });
 
-      // Start
       document.addEventListener('DOMContentLoaded', () => {
         setupAutoHindiFields();
         loadDefaultTemplates();
