@@ -73,9 +73,9 @@
     .card-locked.spot-active .lock-badge {
       opacity: 0;
     }
-    .card-unlocked .sharp-layer,
-    .card-unlocked .lock-badge {
-      display: none;
+    .field-missing {
+      border-color: #f43f5e !important;
+      box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.18) !important;
     }
     details > summary {
       list-style: none;
@@ -103,16 +103,16 @@
         </div>
         <div>
           <h1 class="text-base sm:text-lg font-bold leading-tight">e-EPIC कार्ड जनरेटर</h1>
-          <p class="text-[11px] sm:text-xs text-blue-200">Front &amp; Back • CR80 साइज़ (1011 × 638 px) • Live Typing Spotlight</p>
+          <p class="text-[11px] sm:text-xs text-blue-200">Front &amp; Back • CR80 साइज़ (1011 × 638 px) • Complete Details + Gate</p>
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <span id="lockStatusPill" class="text-[11px] bg-amber-500/20 border border-amber-300/40 text-amber-200 px-3 py-1 rounded-full font-semibold">
-          🔒 BLUR LOCKED
+        <span id="frontLockPill" class="text-[11px] bg-amber-500/20 border border-amber-300/40 text-amber-200 px-2.5 py-1 rounded-full font-semibold">
+          Front: 🔒
         </span>
-        <button type="button" id="openCodeBtn" class="text-[11px] bg-white/15 hover:bg-white/25 border border-white/25 text-white px-3 py-1 rounded-full font-semibold cursor-pointer">
-          कोड डालें
-        </button>
+        <span id="backLockPill" class="text-[11px] bg-amber-500/20 border border-amber-300/40 text-amber-200 px-2.5 py-1 rounded-full font-semibold">
+          Back: 🔒
+        </span>
       </div>
     </div>
   </header>
@@ -127,15 +127,15 @@
     <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
       <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
         <div>
-          <h3 class="text-sm font-bold">सिक्योरिटी कोड / टोकन वेरिफ़ाई करें</h3>
-          <p class="text-[11px] text-slate-300">डाउनलोड और पूरे साफ़ प्रीव्यू के लिए कोड डालें</p>
+          <h3 id="modalTitle" class="text-sm font-bold">सिक्योरिटी कोड वेरिफ़ाई करें</h3>
+          <p id="modalSubtitle" class="text-[11px] text-slate-300">डाउनलोड के लिए सिक्योरिटी कोड डालें</p>
         </div>
         <button type="button" id="closeModalBtn" class="text-slate-300 hover:text-white text-lg font-bold px-2 cursor-pointer">✕</button>
       </div>
       <div class="p-5 space-y-4">
         <div>
-          <label for="tokenInput" class="block text-xs font-bold text-slate-700 mb-1.5">Token / Security Code</label>
-          <input id="tokenInput" type="text" autocomplete="off" spellcheck="false" placeholder="PARDEEP BHAI"
+          <label for="tokenInput" class="block text-xs font-bold text-slate-700 mb-1.5">Security Code</label>
+          <input id="tokenInput" type="password" autocomplete="off" spellcheck="false" placeholder="••••••••••••"
             class="w-full px-3.5 py-2.5 text-sm font-bold tracking-wider uppercase rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none" />
           <p id="tokenError" class="text-xs text-rose-600 font-semibold mt-1.5 hidden">गलत कोड! कृपया सही कोड डालें।</p>
         </div>
@@ -144,7 +144,7 @@
             रद्द करें
           </button>
           <button type="button" id="verifyTokenBtn" class="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">
-            Unlock &amp; Download
+            Verify &amp; Download
           </button>
         </div>
       </div>
@@ -157,7 +157,7 @@
       <div class="bg-slate-50 border-b border-slate-200 px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
           <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-          कार्ड की डिटेल भरें (जिस बॉक्स में टाइप करेंगे, उसके आसपास का हिस्सा साफ़ दिखेगा)
+          कार्ड की पूरी डिटेल भरें (बिना डिटेल के डाउनलोड व पासवर्ड लॉक रहेगा)
         </h2>
         <div class="flex flex-wrap items-center gap-2.5">
           <label class="inline-flex items-center gap-2 bg-indigo-50 border border-indigo-200 px-3 py-1 rounded-lg cursor-pointer select-none">
@@ -171,9 +171,9 @@
       </div>
 
       <div class="p-4 sm:p-5 space-y-5">
-        <div class="bg-blue-50/70 border border-blue-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div id="photoBox" class="bg-blue-50/70 border border-blue-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex-1">
-            <label for="photoInput" class="block text-xs sm:text-sm font-bold text-blue-950 mb-1">आवेदक की फ़ोटो अपलोड करें</label>
+            <label for="photoInput" class="block text-xs sm:text-sm font-bold text-blue-950 mb-1">आवेदक की फ़ोटो अपलोड करें *</label>
             <p class="text-[11px] text-blue-700 mb-2">यही एक फ़ोटो फ्रंट कार्ड पर बड़ी रंगीन और दाईं ओर छोटी ब्लैक-एंड-व्हाइट फ़ोटो में अपने आप लग जाएगी।</p>
             <input id="photoInput" type="file" accept="image/*"
               class="block w-full max-w-md text-xs text-slate-700 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 bg-white border border-blue-200 rounded-xl cursor-pointer" />
@@ -185,7 +185,7 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
-            <label for="epicNo" class="block text-xs font-semibold text-slate-700 mb-1">EPIC नंबर</label>
+            <label for="epicNo" class="block text-xs font-semibold text-slate-700 mb-1">EPIC नंबर *</label>
             <input id="epicNo" type="text" value="" placeholder="NRI0000000" autocomplete="off"
               class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none uppercase font-semibold tracking-wider" />
           </div>
@@ -220,7 +220,7 @@
 
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label for="gender" class="block text-xs font-semibold text-slate-700 mb-1">लिंग / Gender</label>
+              <label for="gender" class="block text-xs font-semibold text-slate-700 mb-1">लिंग / Gender *</label>
               <select id="gender"
                 class="w-full px-2.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white">
                 <option value="" selected>खाली</option>
@@ -231,7 +231,7 @@
             </div>
 
             <div>
-              <label for="dob" class="block text-xs font-semibold text-slate-700 mb-1">जन्म तिथि / Date of Birth</label>
+              <label for="dob" class="block text-xs font-semibold text-slate-700 mb-1">जन्म तिथि / DOB *</label>
               <input id="dob" type="text" value="" placeholder="DD-MM-YYYY" autocomplete="off"
                 class="w-full px-2.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none" />
             </div>
@@ -266,11 +266,11 @@
           <div>
             <label for="eroEn" class="block text-xs font-semibold text-slate-700 mb-1">Electoral Registration Officer (English)</label>
             <input id="eroEn" type="text" value="" placeholder="e.g., ROHTAK" autocomplete="off"
-              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none" />
+              class="w-full px-3 py-2 text-sm rounded-xl border border-emerald-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none" />
           </div>
 
           <div>
-            <label for="downloadDate" class="block text-xs font-semibold text-slate-700 mb-1">डाउनलोड दिनांक / Download Date</label>
+            <label for="downloadDate" class="block text-xs font-semibold text-slate-700 mb-1">डाउनलोड दिनांक / Download Date *</label>
             <input id="downloadDate" type="text" value="" placeholder="DD-MM-YYYY" autocomplete="off"
               class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none" />
           </div>
@@ -293,8 +293,8 @@
           </div>
           <div class="lock-badge">
             <span class="text-2xl">🔒</span>
-            <span class="text-sm font-extrabold tracking-wide">PREVIEW BLURRED</span>
-            <span class="text-[11px] text-slate-200">जिस बॉक्स में टाइप करेंगे, उसके आसपास साफ़ दिखेगा</span>
+            <span class="text-sm font-extrabold tracking-wide">PREVIEW PROTECTED</span>
+            <span class="text-[11px] text-slate-200">पूरी डिटेल + पासवर्ड के बाद ही डाउनलोड होगा</span>
           </div>
         </div>
       </div>
@@ -313,8 +313,8 @@
           </div>
           <div class="lock-badge">
             <span class="text-2xl">🔒</span>
-            <span class="text-sm font-extrabold tracking-wide">PREVIEW BLURRED</span>
-            <span class="text-[11px] text-slate-200">जिस बॉक्स में टाइप करेंगे, उसके आसपास साफ़ दिखेगा</span>
+            <span class="text-sm font-extrabold tracking-wide">PREVIEW PROTECTED</span>
+            <span class="text-[11px] text-slate-200">पूरी डिटेल + पासवर्ड के बाद ही डाउनलोड होगा</span>
           </div>
         </div>
       </div>
@@ -393,7 +393,7 @@
   </main>
 
   <footer class="text-center py-4 text-xs text-slate-500 border-t border-slate-200 bg-white mt-6 px-4">
-    100% ब्राउज़र-बेस्ड टूल • Live Typing Spotlight &amp; Download Gate
+    100% ब्राउज़र-बेस्ड टूल • Mandatory Details + Separate Security Gate
   </footer>
 
   <script>
@@ -421,9 +421,16 @@
       const fsCtx = frontSharpCanvas.getContext('2d');
       const bsCtx = backSharpCanvas.getContext('2d');
 
-      const state = { frontBg: null, backBg: null, photo: null, unlocked: false, pendingAction: null };
+      const state = {
+        frontBg: null,
+        backBg: null,
+        photo: null,
+        frontVerified: false,
+        backVerified: false,
+        pendingTarget: null,
+        pendingAction: null
+      };
 
-      // Field -> Spotlight coordinates (% on card + radius)
       const FIELD_SPOTS = {
         epicNo:       { side: 'front', x: 16, y: 31, r: 135 },
         nameHi:       { side: 'front', x: 48, y: 42, r: 155 },
@@ -440,8 +447,69 @@
         downloadDate: { side: 'back',  x: 60, y: 88, r: 160 }
       };
 
+      function val(id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; }
+      function num(id) { const el = document.getElementById(id); return el ? parseInt(el.value, 10) || 0 : 0; }
+
+      function clearMissingMarks() {
+        document.querySelectorAll('.field-missing').forEach((el) => el.classList.remove('field-missing'));
+      }
+
+      function markMissing(ids) {
+        clearMissingMarks();
+        ids.forEach((id) => {
+          const el = id === 'photoInput' ? document.getElementById('photoBox') : document.getElementById(id);
+          if (el) el.classList.add('field-missing');
+        });
+      }
+
+      function validateCardDetails(target) {
+        const missing = [];
+        const epicNo = val('epicNo');
+        const nameHi = val('nameHi');
+        const nameEn = val('nameEn');
+        const fatherHi = val('fatherHi');
+        const fatherEn = val('fatherEn');
+        const gender = val('gender');
+        const dob = val('dob');
+        const addressHi = val('addressHi');
+        const addressEn = val('addressEn');
+        const eroHi = val('eroHi');
+        const eroEn = val('eroEn');
+        const downloadDate = val('downloadDate');
+
+        const needFront = target === 'front' || target === 'both';
+        const needBack = target === 'back' || target === 'both';
+
+        if (!epicNo) missing.push('epicNo');
+
+        if (needFront) {
+          if (!state.photo) missing.push('photoInput');
+          if (!nameHi && !nameEn) { missing.push('nameHi'); missing.push('nameEn'); }
+          if (!fatherHi && !fatherEn) { missing.push('fatherHi'); missing.push('fatherEn'); }
+          if (!gender) missing.push('gender');
+          if (!dob) missing.push('dob');
+        }
+
+        if (needBack) {
+          if (!addressHi && !addressEn) { missing.push('addressHi'); missing.push('addressEn'); }
+          if (!eroHi && !eroEn) { missing.push('eroHi'); missing.push('eroEn'); }
+          if (!downloadDate) missing.push('downloadDate');
+          if (!nameHi && !nameEn && !dob) missing.push('dob');
+        }
+
+        if (missing.length) {
+          markMissing(missing);
+          showToast('पहले कार्ड की पूरी ज़रूरी डिटेल व फ़ोटो भरें, तभी पासवर्ड आएगा!', true);
+          const firstEl = document.getElementById(missing[0] === 'photoInput' ? 'photoBox' : missing[0]);
+          if (firstEl) firstEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return false;
+        }
+
+        clearMissingMarks();
+        return true;
+      }
+
       function setSpotlightForField(fieldId) {
-        if (state.unlocked) return;
         const fs = document.getElementById('frontStage');
         const bs = document.getElementById('backStage');
         const cfg = FIELD_SPOTS[fieldId];
@@ -456,27 +524,39 @@
       }
 
       function applyLockUI() {
-        const fs = document.getElementById('frontStage');
-        const bs = document.getElementById('backStage');
-        const pill = document.getElementById('lockStatusPill');
-        if (state.unlocked) {
-          fs.classList.remove('card-locked', 'spot-active'); fs.classList.add('card-unlocked');
-          bs.classList.remove('card-locked', 'spot-active'); bs.classList.add('card-unlocked');
-          pill.textContent = '🔓 UNLOCKED';
-          pill.className = 'text-[11px] bg-emerald-500/20 border border-emerald-300/40 text-emerald-200 px-3 py-1 rounded-full font-semibold';
-        } else {
-          fs.classList.add('card-locked'); fs.classList.remove('card-unlocked');
-          bs.classList.add('card-locked'); bs.classList.remove('card-unlocked');
-          pill.textContent = '🔒 BLUR LOCKED';
-          pill.className = 'text-[11px] bg-amber-500/20 border border-amber-300/40 text-amber-200 px-3 py-1 rounded-full font-semibold';
-        }
+        const fPill = document.getElementById('frontLockPill');
+        const bPill = document.getElementById('backLockPill');
+        fPill.textContent = state.frontVerified ? 'Front: ✓' : 'Front: 🔒';
+        fPill.className = state.frontVerified
+          ? 'text-[11px] bg-emerald-500/20 border border-emerald-300/40 text-emerald-200 px-2.5 py-1 rounded-full font-semibold'
+          : 'text-[11px] bg-amber-500/20 border border-amber-300/40 text-amber-200 px-2.5 py-1 rounded-full font-semibold';
+
+        bPill.textContent = state.backVerified ? 'Back: ✓' : 'Back: 🔒';
+        bPill.className = state.backVerified
+          ? 'text-[11px] bg-emerald-500/20 border border-emerald-300/40 text-emerald-200 px-2.5 py-1 rounded-full font-semibold'
+          : 'text-[11px] bg-amber-500/20 border border-amber-300/40 text-amber-200 px-2.5 py-1 rounded-full font-semibold';
       }
 
-      function openCodeModal(action) {
+      function openCodeModal(target, action) {
+        state.pendingTarget = target;
         state.pendingAction = action || null;
         const modal = document.getElementById('codeModal');
+        const title = document.getElementById('modalTitle');
+        const sub = document.getElementById('modalSubtitle');
         const inp = document.getElementById('tokenInput');
         const err = document.getElementById('tokenError');
+
+        if (target === 'front') {
+          title.textContent = 'फ़्रंट कार्ड सिक्योरिटी कोड';
+          sub.textContent = 'सिर्फ़ फ़्रंट डाउनलोड फ़ाइल के लिए कोड डालें';
+        } else if (target === 'back') {
+          title.textContent = 'बैक कार्ड सिक्योरिटी कोड';
+          sub.textContent = 'सिर्फ़ बैक डाउनलोड फ़ाइल के लिए कोड डालें';
+        } else {
+          title.textContent = 'दोनों कार्ड सिक्योरिटी कोड';
+          sub.textContent = 'Front और Back दोनों डाउनलोड के लिए कोड डालें';
+        }
+
         err.classList.add('hidden');
         inp.value = '';
         modal.classList.remove('hidden');
@@ -488,6 +568,7 @@
         const modal = document.getElementById('codeModal');
         modal.classList.add('hidden');
         modal.classList.remove('flex');
+        state.pendingTarget = null;
         state.pendingAction = null;
       }
 
@@ -501,11 +582,8 @@
         dot.className = 'w-2.5 h-2.5 rounded-full ' + (isError ? 'bg-rose-400' : 'bg-emerald-400');
         el.classList.remove('opacity-0', 'translate-y-2');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.classList.add('opacity-0', 'translate-y-2'), 3000);
+        toastTimer = setTimeout(() => el.classList.add('opacity-0', 'translate-y-2'), 3200);
       }
-
-      function val(id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; }
-      function num(id) { const el = document.getElementById(id); return el ? parseInt(el.value, 10) || 0 : 0; }
 
       function drawImageCover(ctx, img, x, y, w, h) {
         const ir = img.width / img.height, tr = w / h;
@@ -707,23 +785,17 @@
         }, 'image/png', 1.0);
       }
 
-      function runFrontDownload() { downloadCanvas(frontCanvas, (val('epicNo') || 'e-EPIC').toUpperCase() + '_Front.png'); }
-      function runBackDownload() { downloadCanvas(backCanvas, (val('epicNo') || 'e-EPIC').toUpperCase() + '_Back.png'); }
+      function runFrontDownload() { downloadCanvas(frontSharpCanvas, (val('epicNo') || 'e-EPIC').toUpperCase() + '_Front.png'); }
+      function runBackDownload() { downloadCanvas(backSharpCanvas, (val('epicNo') || 'e-EPIC').toUpperCase() + '_Back.png'); }
       function runBothDownload() {
         const pad = 36, gap = 36, merged = document.createElement('canvas');
         merged.width = pad * 2 + CARD_W * 2 + gap; merged.height = pad * 2 + CARD_H;
         const mCtx = merged.getContext('2d');
         mCtx.fillStyle = '#ffffff'; mCtx.fillRect(0, 0, merged.width, merged.height);
-        mCtx.drawImage(frontCanvas, pad, pad); mCtx.drawImage(backCanvas, pad + CARD_W + gap, pad);
+        mCtx.drawImage(frontSharpCanvas, pad, pad); mCtx.drawImage(backSharpCanvas, pad + CARD_W + gap, pad);
         downloadCanvas(merged, (val('epicNo') || 'e-EPIC').toUpperCase() + '_Front_Back_Print.png');
       }
 
-      function guardedAction(fn) {
-        if (state.unlocked) fn();
-        else openCodeModal(fn);
-      }
-
-      document.getElementById('openCodeBtn').addEventListener('click', () => openCodeModal(null));
       document.getElementById('closeModalBtn').addEventListener('click', closeCodeModal);
       document.getElementById('cancelModalBtn').addEventListener('click', closeCodeModal);
       document.getElementById('tokenInput').addEventListener('keydown', (e) => {
@@ -735,24 +807,39 @@
           document.getElementById('tokenError').classList.remove('hidden');
           return;
         }
-        state.unlocked = true;
-        applyLockUI();
+        const target = state.pendingTarget;
         const act = state.pendingAction;
+        if (target === 'front') state.frontVerified = true;
+        else if (target === 'back') state.backVerified = true;
+        else if (target === 'both') { state.frontVerified = true; state.backVerified = true; }
+        applyLockUI();
         closeCodeModal();
-        showToast('कोड वेरिफ़ाई हो गया — Preview Unlocked!');
+        showToast('कोड वेरिफ़ाई हो गया — डाउनलोड शुरू!');
         if (typeof act === 'function') act();
       });
 
-      document.getElementById('downloadFrontBtn').addEventListener('click', () => guardedAction(runFrontDownload));
-      document.getElementById('downloadBackBtn').addEventListener('click', () => guardedAction(runBackDownload));
-      document.getElementById('downloadBothBtn').addEventListener('click', () => guardedAction(runBothDownload));
+      document.getElementById('downloadFrontBtn').addEventListener('click', () => {
+        if (!validateCardDetails('front')) return;
+        if (state.frontVerified) runFrontDownload();
+        else openCodeModal('front', runFrontDownload);
+      });
+      document.getElementById('downloadBackBtn').addEventListener('click', () => {
+        if (!validateCardDetails('back')) return;
+        if (state.backVerified) runBackDownload();
+        else openCodeModal('back', runBackDownload);
+      });
+      document.getElementById('downloadBothBtn').addEventListener('click', () => {
+        if (!validateCardDetails('both')) return;
+        if (state.frontVerified && state.backVerified) runBothDownload();
+        else openCodeModal('both', runBothDownload);
+      });
 
       document.getElementById('photoInput').addEventListener('focus', () => setSpotlightForField('photoInput'));
       document.getElementById('photoInput').addEventListener('change', (e) => {
         setSpotlightForField('photoInput');
         const file = e.target.files?.[0]; if (!file) return;
         const reader = new FileReader();
-        reader.onload = (ev) => { const img = new Image(); img.onload = () => { state.photo = img; renderAll(); }; img.src = ev.target.result; };
+        reader.onload = (ev) => { const img = new Image(); img.onload = () => { state.photo = img; clearMissingMarks(); renderAll(); }; img.src = ev.target.result; };
         reader.readAsDataURL(file);
       });
       document.getElementById('clearPhotoBtn').addEventListener('click', () => { state.photo = null; document.getElementById('photoInput').value = ''; renderAll(); });
@@ -761,14 +848,14 @@
         const el = document.getElementById(id);
         if (el) {
           el.addEventListener('focus', () => setSpotlightForField(id));
-          el.addEventListener('input', () => { setSpotlightForField(id); renderAll(); });
-          el.addEventListener('change', () => { setSpotlightForField(id); renderAll(); });
+          el.addEventListener('input', () => { el.classList.remove('field-missing'); setSpotlightForField(id); renderAll(); });
+          el.addEventListener('change', () => { el.classList.remove('field-missing'); setSpotlightForField(id); renderAll(); });
         }
       });
 
       document.getElementById('clearFormBtn').addEventListener('click', () => {
         ['epicNo','nameHi','nameEn','fatherHi','fatherEn','gender','dob','addressHi','addressEn','eroHi','eroEn','downloadDate'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
-        state.photo = null; document.getElementById('photoInput').value = ''; renderAll();
+        state.photo = null; document.getElementById('photoInput').value = ''; clearMissingMarks(); renderAll();
       });
 
       ['ftx','fty','px','py','btx','bty'].forEach((id) => {
