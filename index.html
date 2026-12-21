@@ -4,17 +4,24 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>e-EPIC कार्ड जनरेटर</title>
-  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Scannable QR Code Generator -->
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-  <!-- Google Fonts: Inter & Noto Sans Devanagari -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     body {
       font-family: 'Noto Sans Devanagari', 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .card-stage {
+      position: relative;
+      overflow: hidden;
+      border-radius: 12px;
+      --spot-x: 50%;
+      --spot-y: 50%;
+      --spot-r: 0px;
     }
     canvas {
       width: 100%;
@@ -24,6 +31,51 @@
       border: 2px solid #cbd5e1;
       box-shadow: 0 10px 25px -8px rgba(15, 23, 42, 0.2);
       background-color: #ffffff;
+      transition: filter 0.22s ease, transform 0.22s ease;
+    }
+    .card-locked canvas {
+      filter: blur(18px) brightness(0.8) contrast(1.06);
+      transform: scale(1.02);
+    }
+    .sharp-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      -webkit-mask-image: radial-gradient(circle var(--spot-r) at var(--spot-x) var(--spot-y), #000 0%, rgba(0,0,0,0.92) 62%, transparent 100%);
+      mask-image: radial-gradient(circle var(--spot-r) at var(--spot-x) var(--spot-y), #000 0%, rgba(0,0,0,0.92) 62%, transparent 100%);
+    }
+    .card-locked.spot-active .sharp-layer {
+      opacity: 1;
+    }
+    .sharp-layer canvas {
+      filter: none;
+      transform: scale(1.02);
+      border-color: transparent;
+      box-shadow: none;
+    }
+    .lock-badge {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.22);
+      color: #ffffff;
+      pointer-events: none;
+      text-align: center;
+      padding: 12px;
+      transition: opacity 0.2s ease;
+    }
+    .card-locked.spot-active .lock-badge {
+      opacity: 0;
+    }
+    .card-unlocked .sharp-layer,
+    .card-unlocked .lock-badge {
+      display: none;
     }
     details > summary {
       list-style: none;
@@ -34,11 +86,13 @@
     #toast {
       transition: opacity 0.25s ease, transform 0.25s ease;
     }
+    @media print {
+      body { display: none !important; }
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
 
-  <!-- Header -->
   <header class="bg-gradient-to-r from-indigo-950 via-blue-900 to-slate-900 text-white shadow-md sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-3">
@@ -49,33 +103,63 @@
         </div>
         <div>
           <h1 class="text-base sm:text-lg font-bold leading-tight">e-EPIC कार्ड जनरेटर</h1>
-          <p class="text-[11px] sm:text-xs text-blue-200">Front &amp; Back • CR80 साइज़ (1011 × 638 px) • 100% सुरक्षित (ब्राउज़र में)</p>
+          <p class="text-[11px] sm:text-xs text-blue-200">Front &amp; Back • CR80 साइज़ (1011 × 638 px) • Live Typing Spotlight</p>
         </div>
       </div>
-      <span class="text-[11px] bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 px-3 py-1 rounded-full font-medium">
-        प्राइवेट • नो सर्वर अपलोड
-      </span>
+      <div class="flex items-center gap-2">
+        <span id="lockStatusPill" class="text-[11px] bg-amber-500/20 border border-amber-300/40 text-amber-200 px-3 py-1 rounded-full font-semibold">
+          🔒 BLUR LOCKED
+        </span>
+        <button type="button" id="openCodeBtn" class="text-[11px] bg-white/15 hover:bg-white/25 border border-white/25 text-white px-3 py-1 rounded-full font-semibold cursor-pointer">
+          कोड डालें
+        </button>
+      </div>
     </div>
   </header>
 
-  <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 border border-slate-700">
     <span id="toastDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
     <span id="toastMsg">तैयार</span>
   </div>
 
-  <!-- Main Content -->
+  <!-- Security Code Modal -->
+  <div id="codeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold">सिक्योरिटी कोड / टोकन वेरिफ़ाई करें</h3>
+          <p class="text-[11px] text-slate-300">डाउनलोड और पूरे साफ़ प्रीव्यू के लिए कोड डालें</p>
+        </div>
+        <button type="button" id="closeModalBtn" class="text-slate-300 hover:text-white text-lg font-bold px-2 cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div>
+          <label for="tokenInput" class="block text-xs font-bold text-slate-700 mb-1.5">Token / Security Code</label>
+          <input id="tokenInput" type="text" autocomplete="off" spellcheck="false" placeholder="PARDEEP BHAI"
+            class="w-full px-3.5 py-2.5 text-sm font-bold tracking-wider uppercase rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none" />
+          <p id="tokenError" class="text-xs text-rose-600 font-semibold mt-1.5 hidden">गलत कोड! कृपया सही कोड डालें।</p>
+        </div>
+        <div class="flex items-center justify-end gap-2.5">
+          <button type="button" id="cancelModalBtn" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+            रद्द करें
+          </button>
+          <button type="button" id="verifyTokenBtn" class="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">
+            Unlock &amp; Download
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 flex-1 space-y-5">
 
-    <!-- 1. Form Inputs -->
     <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
       <div class="bg-slate-50 border-b border-slate-200 px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
           <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-          कार्ड की डिटेल भरें (हिंदी बॉक्स में इंग्लिश टाइप करें + Space दबाएँ)
+          कार्ड की डिटेल भरें (जिस बॉक्स में टाइप करेंगे, उसके आसपास का हिस्सा साफ़ दिखेगा)
         </h2>
         <div class="flex flex-wrap items-center gap-2.5">
-          <!-- Auto Hindi Typing Toggle -->
           <label class="inline-flex items-center gap-2 bg-indigo-50 border border-indigo-200 px-3 py-1 rounded-lg cursor-pointer select-none">
             <input id="autoHindiToggle" type="checkbox" checked class="w-3.5 h-3.5 accent-indigo-600 cursor-pointer" />
             <span class="text-xs font-bold text-indigo-800">इंग्लिश → हिंदी टाइपिंग (ON)</span>
@@ -87,7 +171,6 @@
       </div>
 
       <div class="p-4 sm:p-5 space-y-5">
-        <!-- Single Photo Upload -->
         <div class="bg-blue-50/70 border border-blue-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex-1">
             <label for="photoInput" class="block text-xs sm:text-sm font-bold text-blue-950 mb-1">आवेदक की फ़ोटो अपलोड करें</label>
@@ -100,7 +183,6 @@
           </button>
         </div>
 
-        <!-- Front Fields -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
             <label for="epicNo" class="block text-xs font-semibold text-slate-700 mb-1">EPIC नंबर</label>
@@ -158,7 +240,6 @@
 
         <hr class="border-slate-200" />
 
-        <!-- Back Fields -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label for="addressHi" class="block text-xs font-semibold text-slate-700 mb-1">
@@ -197,7 +278,6 @@
       </div>
     </section>
 
-    <!-- 2. Live Previews -->
     <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
         <div class="flex items-center justify-between mb-2.5">
@@ -206,7 +286,17 @@
           </span>
           <span class="text-[11px] font-mono text-slate-400">1011 × 638 px</span>
         </div>
-        <canvas id="frontCanvas" width="1011" height="638"></canvas>
+        <div id="frontStage" class="card-stage card-locked">
+          <canvas id="frontCanvas" width="1011" height="638"></canvas>
+          <div class="sharp-layer">
+            <canvas id="frontSharpCanvas" width="1011" height="638"></canvas>
+          </div>
+          <div class="lock-badge">
+            <span class="text-2xl">🔒</span>
+            <span class="text-sm font-extrabold tracking-wide">PREVIEW BLURRED</span>
+            <span class="text-[11px] text-slate-200">जिस बॉक्स में टाइप करेंगे, उसके आसपास साफ़ दिखेगा</span>
+          </div>
+        </div>
       </div>
 
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
@@ -216,40 +306,39 @@
           </span>
           <span class="text-[11px] font-mono text-slate-400">1011 × 638 px</span>
         </div>
-        <canvas id="backCanvas" width="1011" height="638"></canvas>
+        <div id="backStage" class="card-stage card-locked">
+          <canvas id="backCanvas" width="1011" height="638"></canvas>
+          <div class="sharp-layer">
+            <canvas id="backSharpCanvas" width="1011" height="638"></canvas>
+          </div>
+          <div class="lock-badge">
+            <span class="text-2xl">🔒</span>
+            <span class="text-sm font-extrabold tracking-wide">PREVIEW BLURRED</span>
+            <span class="text-[11px] text-slate-200">जिस बॉक्स में टाइप करेंगे, उसके आसपास साफ़ दिखेगा</span>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- 3. Prominent Download Buttons -->
     <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <button type="button" id="downloadFrontBtn"
           class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white text-sm font-bold shadow-sm transition cursor-pointer">
-          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
-          </svg>
           फ़्रंट डाउनलोड करें (PNG)
         </button>
 
         <button type="button" id="downloadBackBtn"
           class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-sm font-bold shadow-sm transition cursor-pointer">
-          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
-          </svg>
           बैक डाउनलोड करें (PNG)
         </button>
 
         <button type="button" id="downloadBothBtn"
           class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white text-sm font-bold shadow-sm transition cursor-pointer">
-          <svg class="w-4 h-4 text-amber-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
-          </svg>
           दोनों एक साथ डाउनलोड करें (Side-by-Side PNG)
         </button>
       </div>
     </section>
 
-    <!-- 4. Collapsible Text & Photo Position Adjustments -->
     <details class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden group">
       <summary class="px-4 sm:px-5 py-3.5 bg-slate-50 hover:bg-slate-100 cursor-pointer flex items-center justify-between select-none transition">
         <span class="text-xs sm:text-sm font-bold text-slate-700">टेक्स्ट पोज़ीशन एडजस्ट करें (वैकल्पिक)</span>
@@ -259,7 +348,6 @@
       </summary>
       <div class="p-4 sm:p-5 border-t border-slate-200 space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
-          <!-- Front Text Offset -->
           <div class="space-y-2">
             <p class="text-xs font-bold text-indigo-700">फ़्रंट टेक्स्ट (Front Text)</p>
             <label class="block text-[11px] text-slate-600">
@@ -271,7 +359,6 @@
               <input id="fty" type="range" min="-80" max="80" value="0" class="w-full accent-indigo-600 mt-1" />
             </label>
           </div>
-          <!-- Photo Offset -->
           <div class="space-y-2">
             <p class="text-xs font-bold text-blue-700">मुख्य फ़ोटो (Photo)</p>
             <label class="block text-[11px] text-slate-600">
@@ -283,7 +370,6 @@
               <input id="py" type="range" min="-80" max="80" value="0" class="w-full accent-blue-600 mt-1" />
             </label>
           </div>
-          <!-- Back Text Offset -->
           <div class="space-y-2">
             <p class="text-xs font-bold text-emerald-700">बैक टेक्स्ट (Back Text)</p>
             <label class="block text-[11px] text-slate-600">
@@ -307,30 +393,103 @@
   </main>
 
   <footer class="text-center py-4 text-xs text-slate-500 border-t border-slate-200 bg-white mt-6 px-4">
-    100% ब्राउज़र-बेस्ड टूल • आपकी कोई भी फ़ोटो या डिटेल कहीं बाहर नहीं भेजी जाती।
+    100% ब्राउज़र-बेस्ड टूल • Live Typing Spotlight &amp; Download Gate
   </footer>
 
   <script>
     (function () {
       'use strict';
 
+      const _k = [80,65,82,68,69,69,80,32,66,72,65,73];
+      const _v = (s) => {
+        if (typeof s !== 'string') return false;
+        const norm = s.trim().toUpperCase().replace(/\s+/g, ' ');
+        return norm === String.fromCharCode.apply(null, _k);
+      };
+
       const CARD_W = 1011;
       const CARD_H = 638;
-
-      // Repo में अपलोड की गई फ़ाइलों के नाम (fallback भी शामिल)
       const FRONT_CANDIDATES = ['./front-bg.jpg', './front-bg.jpeg', './front.jpg'];
       const BACK_CANDIDATES = ['./back-bg.jpg', './back-bg.jpeg', './back-bg-jpg', './back.jpg'];
 
       const frontCanvas = document.getElementById('frontCanvas');
       const backCanvas = document.getElementById('backCanvas');
+      const frontSharpCanvas = document.getElementById('frontSharpCanvas');
+      const backSharpCanvas = document.getElementById('backSharpCanvas');
       const fCtx = frontCanvas.getContext('2d');
       const bCtx = backCanvas.getContext('2d');
+      const fsCtx = frontSharpCanvas.getContext('2d');
+      const bsCtx = backSharpCanvas.getContext('2d');
 
-      const state = {
-        frontBg: null,
-        backBg: null,
-        photo: null
+      const state = { frontBg: null, backBg: null, photo: null, unlocked: false, pendingAction: null };
+
+      // Field -> Spotlight coordinates (% on card + radius)
+      const FIELD_SPOTS = {
+        epicNo:       { side: 'front', x: 16, y: 31, r: 135 },
+        nameHi:       { side: 'front', x: 48, y: 42, r: 155 },
+        nameEn:       { side: 'front', x: 48, y: 49, r: 155 },
+        fatherHi:     { side: 'front', x: 48, y: 56, r: 155 },
+        fatherEn:     { side: 'front', x: 48, y: 63, r: 155 },
+        gender:       { side: 'front', x: 48, y: 71, r: 145 },
+        dob:          { side: 'front', x: 48, y: 80, r: 155 },
+        photoInput:   { side: 'front', x: 16, y: 62, r: 175 },
+        addressHi:    { side: 'back',  x: 64, y: 18, r: 185 },
+        addressEn:    { side: 'back',  x: 64, y: 34, r: 185 },
+        eroHi:        { side: 'back',  x: 64, y: 66, r: 170 },
+        eroEn:        { side: 'back',  x: 64, y: 78, r: 170 },
+        downloadDate: { side: 'back',  x: 60, y: 88, r: 160 }
       };
+
+      function setSpotlightForField(fieldId) {
+        if (state.unlocked) return;
+        const fs = document.getElementById('frontStage');
+        const bs = document.getElementById('backStage');
+        const cfg = FIELD_SPOTS[fieldId];
+        fs.classList.remove('spot-active');
+        bs.classList.remove('spot-active');
+        if (!cfg) return;
+        const stage = cfg.side === 'front' ? fs : bs;
+        stage.style.setProperty('--spot-x', cfg.x + '%');
+        stage.style.setProperty('--spot-y', cfg.y + '%');
+        stage.style.setProperty('--spot-r', cfg.r + 'px');
+        stage.classList.add('spot-active');
+      }
+
+      function applyLockUI() {
+        const fs = document.getElementById('frontStage');
+        const bs = document.getElementById('backStage');
+        const pill = document.getElementById('lockStatusPill');
+        if (state.unlocked) {
+          fs.classList.remove('card-locked', 'spot-active'); fs.classList.add('card-unlocked');
+          bs.classList.remove('card-locked', 'spot-active'); bs.classList.add('card-unlocked');
+          pill.textContent = '🔓 UNLOCKED';
+          pill.className = 'text-[11px] bg-emerald-500/20 border border-emerald-300/40 text-emerald-200 px-3 py-1 rounded-full font-semibold';
+        } else {
+          fs.classList.add('card-locked'); fs.classList.remove('card-unlocked');
+          bs.classList.add('card-locked'); bs.classList.remove('card-unlocked');
+          pill.textContent = '🔒 BLUR LOCKED';
+          pill.className = 'text-[11px] bg-amber-500/20 border border-amber-300/40 text-amber-200 px-3 py-1 rounded-full font-semibold';
+        }
+      }
+
+      function openCodeModal(action) {
+        state.pendingAction = action || null;
+        const modal = document.getElementById('codeModal');
+        const inp = document.getElementById('tokenInput');
+        const err = document.getElementById('tokenError');
+        err.classList.add('hidden');
+        inp.value = '';
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        setTimeout(() => inp.focus(), 40);
+      }
+
+      function closeCodeModal() {
+        const modal = document.getElementById('codeModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        state.pendingAction = null;
+      }
 
       let toastTimer = null;
       function showToast(msg, isError = false) {
@@ -342,106 +501,56 @@
         dot.className = 'w-2.5 h-2.5 rounded-full ' + (isError ? 'bg-rose-400' : 'bg-emerald-400');
         el.classList.remove('opacity-0', 'translate-y-2');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => {
-          el.classList.add('opacity-0', 'translate-y-2');
-        }, 3200);
+        toastTimer = setTimeout(() => el.classList.add('opacity-0', 'translate-y-2'), 3000);
       }
 
-      function val(id) {
-        const el = document.getElementById(id);
-        return el ? el.value.trim() : '';
-      }
-
-      function num(id) {
-        const el = document.getElementById(id);
-        return el ? parseInt(el.value, 10) || 0 : 0;
-      }
+      function val(id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; }
+      function num(id) { const el = document.getElementById(id); return el ? parseInt(el.value, 10) || 0 : 0; }
 
       function drawImageCover(ctx, img, x, y, w, h) {
-        const ir = img.width / img.height;
-        const tr = w / h;
+        const ir = img.width / img.height, tr = w / h;
         let sx = 0, sy = 0, sw = img.width, sh = img.height;
-        if (ir > tr) {
-          sw = img.height * tr;
-          sx = (img.width - sw) / 2;
-        } else {
-          sh = img.width / tr;
-          sy = (img.height - sh) / 2;
-        }
+        if (ir > tr) { sw = img.height * tr; sx = (img.width - sw) / 2; }
+        else { sh = img.width / tr; sy = (img.height - sh) / 2; }
         ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
       }
 
       function drawWrappedText(ctx, text, x, y, maxW, lineH) {
         if (!text) return y;
         const words = text.split(/\s+/);
-        let line = '';
-        let cy = y;
+        let line = '', cy = y;
         for (let i = 0; i < words.length; i++) {
           const test = line ? line + ' ' + words[i] : words[i];
-          if (ctx.measureText(test).width > maxW && i > 0) {
-            ctx.fillText(line, x, cy);
-            line = words[i];
-            cy += lineH;
-          } else {
-            line = test;
-          }
+          if (ctx.measureText(test).width > maxW && i > 0) { ctx.fillText(line, x, cy); line = words[i]; cy += lineH; }
+          else { line = test; }
         }
-        if (line) {
-          ctx.fillText(line, x, cy);
-          cy += lineH;
-        }
+        if (line) { ctx.fillText(line, x, cy); cy += lineH; }
         return cy;
       }
 
       function drawPlaceholderBg(ctx, titleText) {
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(0, 0, CARD_W, CARD_H);
-        ctx.strokeStyle = '#cbd5e1';
-        ctx.lineWidth = 3;
-        ctx.setLineDash([12, 8]);
-        ctx.strokeRect(20, 20, CARD_W - 40, CARD_H - 40);
-        ctx.setLineDash([]);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#94a3b8';
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, CARD_W, CARD_H);
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3; ctx.setLineDash([12, 8]);
+        ctx.strokeRect(20, 20, CARD_W - 40, CARD_H - 40); ctx.setLineDash([]);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#94a3b8';
         ctx.font = '700 22px "Noto Sans Devanagari", Inter, sans-serif';
         ctx.fillText(titleText, CARD_W / 2, CARD_H / 2);
       }
 
       function drawPhotoPlaceholder(ctx, x, y, w, h, small) {
         ctx.save();
-        ctx.fillStyle = small ? '#e2e8f0' : '#f1f5f9';
-        ctx.fillRect(x, y, w, h);
-        ctx.strokeStyle = '#94a3b8';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(x, y, w, h);
+        ctx.fillStyle = small ? '#e2e8f0' : '#f1f5f9'; ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
         const cx = x + w / 2;
         ctx.fillStyle = '#cbd5e1';
-        ctx.beginPath();
-        ctx.arc(cx, y + h * 0.36, w * 0.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(cx, y + h * 0.92, w * 0.35, Math.PI, 0, false);
-        ctx.fill();
-        if (!small) {
-          ctx.fillStyle = '#64748b';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.font = '600 18px "Noto Sans Devanagari", Inter, sans-serif';
-          ctx.fillText('फ़ोटो', cx, y + h * 0.7);
-        }
+        ctx.beginPath(); ctx.arc(cx, y + h * 0.36, w * 0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx, y + h * 0.92, w * 0.35, Math.PI, 0, false); ctx.fill();
         ctx.restore();
       }
 
       function drawScannableQR(ctx) {
         if (typeof window.qrcode !== 'function') return;
-
-        const epicNo = val('epicNo').toUpperCase();
-        const nameEn = val('nameEn');
-        const fatherEn = val('fatherEn');
-        const gender = val('gender');
-        const dob = val('dob');
-
+        const epicNo = val('epicNo').toUpperCase(), nameEn = val('nameEn'), fatherEn = val('fatherEn'), gender = val('gender'), dob = val('dob');
         let qrPayload = 'https://voters.eci.gov.in/';
         if (epicNo || nameEn || fatherEn || dob) {
           const parts = [];
@@ -452,499 +561,245 @@
           if (dob) parts.push('DOB:' + dob);
           qrPayload = parts.join(' | ');
         }
-
         try {
-          const qr = window.qrcode(0, 'M');
-          qr.addData(qrPayload);
-          qr.make();
-
-          const boxX = 38;
-          const boxY = 142;
-          const boxW = 276;
-          const boxH = 278;
-
-          ctx.save();
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(boxX, boxY, boxW, boxH);
-
-          const count = qr.getModuleCount();
-          const pad = 16;
-          const qrSize = Math.min(boxW, boxH) - pad * 2;
-          const cell = qrSize / count;
-          const startX = boxX + (boxW - qrSize) / 2;
-          const startY = boxY + (boxH - qrSize) / 2;
-
+          const qr = window.qrcode(0, 'M'); qr.addData(qrPayload); qr.make();
+          const boxX = 38, boxY = 142, boxW = 276, boxH = 278;
+          ctx.save(); ctx.fillStyle = '#ffffff'; ctx.fillRect(boxX, boxY, boxW, boxH);
+          const count = qr.getModuleCount(), pad = 16, qrSize = Math.min(boxW, boxH) - pad * 2, cell = qrSize / count;
+          const startX = boxX + (boxW - qrSize) / 2, startY = boxY + (boxH - qrSize) / 2;
           ctx.fillStyle = '#000000';
           for (let r = 0; r < count; r++) {
             for (let c = 0; c < count; c++) {
-              if (qr.isDark(r, c)) {
-                ctx.fillRect(
-                  Math.floor(startX + c * cell),
-                  Math.floor(startY + r * cell),
-                  Math.ceil(cell),
-                  Math.ceil(cell)
-                );
-              }
+              if (qr.isDark(r, c)) ctx.fillRect(Math.floor(startX + c * cell), Math.floor(startY + r * cell), Math.ceil(cell), Math.ceil(cell));
             }
           }
           ctx.restore();
-        } catch (err) {
-          console.warn('QR render error:', err);
-        }
+        } catch (_) {}
       }
 
-      function renderFront() {
-        fCtx.clearRect(0, 0, CARD_W, CARD_H);
-        if (state.frontBg) {
-          drawImageCover(fCtx, state.frontBg, 0, 0, CARD_W, CARD_H);
-        } else {
-          drawPlaceholderBg(fCtx, 'फ्रंट इमेज नहीं मिली (front-bg.jpg चेक करें)');
-        }
+      function paintFront(ctx) {
+        ctx.clearRect(0, 0, CARD_W, CARD_H);
+        if (state.frontBg) drawImageCover(ctx, state.frontBg, 0, 0, CARD_W, CARD_H);
+        else drawPlaceholderBg(ctx, 'फ्रंट इमेज नहीं मिली (front-bg.jpg चेक करें)');
 
-        const ftx = num('ftx');
-        const fty = num('fty');
-        const pxOff = num('px');
-        const pyOff = num('py');
+        const ftx = num('ftx'), fty = num('fty'), pxOff = num('px'), pyOff = num('py');
+        const epicNo = val('epicNo').toUpperCase(), nameHi = val('nameHi'), nameEn = val('nameEn');
+        const fatherHi = val('fatherHi'), fatherEn = val('fatherEn'), gender = val('gender'), dob = val('dob');
 
-        const epicNo = val('epicNo').toUpperCase();
-        const nameHi = val('nameHi');
-        const nameEn = val('nameEn');
-        const fatherHi = val('fatherHi');
-        const fatherEn = val('fatherEn');
-        const gender = val('gender');
-        const dob = val('dob');
+        const px = 36 + pxOff, py = 240 + pyOff, pw = 246, ph = 326;
+        if (state.photo) { ctx.save(); ctx.fillStyle = '#ffffff'; ctx.fillRect(px - 2, py - 2, pw + 4, ph + 4); drawImageCover(ctx, state.photo, px, py, pw, ph); ctx.restore(); }
+        else if (state.frontBg) drawPhotoPlaceholder(ctx, px, py, pw, ph, false);
 
-        const px = 36 + pxOff;
-        const py = 240 + pyOff;
-        const pw = 246;
-        const ph = 326;
-        if (state.photo) {
-          fCtx.save();
-          fCtx.fillStyle = '#ffffff';
-          fCtx.fillRect(px - 2, py - 2, pw + 4, ph + 4);
-          drawImageCover(fCtx, state.photo, px, py, pw, ph);
-          fCtx.restore();
-        } else if (state.frontBg) {
-          drawPhotoPlaceholder(fCtx, px, py, pw, ph, false);
-        }
-
-        const gx = 856;
-        const gy = 172;
-        const gw = 88;
-        const gh = 110;
-        if (state.photo) {
-          fCtx.save();
-          fCtx.filter = 'grayscale(100%) contrast(1.08)';
-          drawImageCover(fCtx, state.photo, gx, gy, gw, gh);
-          fCtx.restore();
-        } else if (state.frontBg) {
-          drawPhotoPlaceholder(fCtx, gx, gy, gw, gh, true);
-        }
+        const gx = 856, gy = 172, gw = 88, gh = 110;
+        if (state.photo) { ctx.save(); ctx.filter = 'grayscale(100%) contrast(1.08)'; drawImageCover(ctx, state.photo, gx, gy, gw, gh); ctx.restore(); }
+        else if (state.frontBg) drawPhotoPlaceholder(ctx, gx, gy, gw, gh, true);
 
         if (epicNo) {
-          fCtx.save();
-          fCtx.textAlign = 'left';
-          fCtx.textBaseline = 'top';
-          fCtx.fillStyle = '#000000';
-          fCtx.font = '800 35px Inter, sans-serif';
-          fCtx.fillText(epicNo, 48 + ftx, 184 + fty);
-          fCtx.restore();
-
-          fCtx.save();
-          fCtx.translate(962, 280);
-          fCtx.rotate(-Math.PI / 2);
-          fCtx.textAlign = 'left';
-          fCtx.textBaseline = 'middle';
-          fCtx.fillStyle = '#000000';
-          fCtx.font = '700 17px Inter, sans-serif';
-          fCtx.fillText(epicNo, 0, 0);
-          fCtx.restore();
+          ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = '#000000'; ctx.font = '800 35px Inter, sans-serif';
+          ctx.fillText(epicNo, 48 + ftx, 184 + fty); ctx.restore();
+          ctx.save(); ctx.translate(962, 280); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000000'; ctx.font = '700 17px Inter, sans-serif';
+          ctx.fillText(epicNo, 0, 0); ctx.restore();
         }
 
-        const hasAnyText = epicNo || nameHi || nameEn || fatherHi || fatherEn || gender || dob;
-        if (!state.frontBg && !hasAnyText) return;
-
-        const tx = 310 + ftx;
-        let ty = 250 + fty;
-        fCtx.textAlign = 'left';
-        fCtx.textBaseline = 'top';
-        fCtx.fillStyle = '#000000';
-
-        if (nameHi) {
-          fCtx.font = '700 26px "Noto Sans Devanagari", Inter, sans-serif';
-          fCtx.fillText('नाम: ' + nameHi, tx, ty);
-        }
-        ty += 42;
-
-        if (nameEn) {
-          fCtx.font = '700 25px Inter, sans-serif';
-          fCtx.fillText('Name: ' + nameEn, tx, ty);
-        }
-        ty += 46;
-
-        if (fatherHi) {
-          fCtx.font = '700 25px "Noto Sans Devanagari", Inter, sans-serif';
-          fCtx.fillText('पिता का नाम: ' + fatherHi, tx, ty);
-        }
-        ty += 42;
-
-        if (fatherEn) {
-          fCtx.font = '700 24px Inter, sans-serif';
-          fCtx.fillText("Father's Name: " + fatherEn, tx, ty);
-        }
-        ty += 48;
-
-        if (gender) {
-          fCtx.font = '700 24px "Noto Sans Devanagari", Inter, sans-serif';
-          fCtx.fillText('लिंग / Gender: ' + gender, tx, ty);
-        }
-        ty += 44;
-
+        const tx = 310 + ftx; let ty = 250 + fty;
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = '#000000';
+        if (nameHi) { ctx.font = '700 26px "Noto Sans Devanagari", Inter, sans-serif'; ctx.fillText('नाम: ' + nameHi, tx, ty); } ty += 42;
+        if (nameEn) { ctx.font = '700 25px Inter, sans-serif'; ctx.fillText('Name: ' + nameEn, tx, ty); } ty += 46;
+        if (fatherHi) { ctx.font = '700 25px "Noto Sans Devanagari", Inter, sans-serif'; ctx.fillText('पिता का नाम: ' + fatherHi, tx, ty); } ty += 42;
+        if (fatherEn) { ctx.font = '700 24px Inter, sans-serif'; ctx.fillText("Father's Name: " + fatherEn, tx, ty); } ty += 48;
+        if (gender) { ctx.font = '700 24px "Noto Sans Devanagari", Inter, sans-serif'; ctx.fillText('लिंग / Gender: ' + gender, tx, ty); } ty += 44;
         if (dob) {
-          fCtx.font = '700 23px "Noto Sans Devanagari", Inter, sans-serif';
-          fCtx.fillText('जन्म तिथि / आयु:', tx, ty);
-          ty += 38;
-          fCtx.font = '700 24px Inter, sans-serif';
-          fCtx.fillText('Date of Birth / Age: ' + dob, tx, ty);
+          ctx.font = '700 23px "Noto Sans Devanagari", Inter, sans-serif'; ctx.fillText('जन्म तिथि / आयु:', tx, ty); ty += 38;
+          ctx.font = '700 24px Inter, sans-serif'; ctx.fillText('Date of Birth / Age: ' + dob, tx, ty);
         }
       }
 
-      function renderBack() {
-        bCtx.clearRect(0, 0, CARD_W, CARD_H);
-        if (state.backBg) {
-          drawImageCover(bCtx, state.backBg, 0, 0, CARD_W, CARD_H);
-        } else {
-          drawPlaceholderBg(bCtx, 'बैक इमेज नहीं मिली (back-bg.jpg चेक करें)');
-        }
+      function paintBack(ctx) {
+        ctx.clearRect(0, 0, CARD_W, CARD_H);
+        if (state.backBg) drawImageCover(ctx, state.backBg, 0, 0, CARD_W, CARD_H);
+        else drawPlaceholderBg(ctx, 'बैक इमेज नहीं मिली (back-bg.jpg चेक करें)');
+        drawScannableQR(ctx);
 
-        drawScannableQR(bCtx);
-
-        const btx = num('btx');
-        const bty = num('bty');
-
-        const epicNo = val('epicNo').toUpperCase();
-        const addressHi = val('addressHi');
-        const addressEn = val('addressEn');
-        const eroHi = val('eroHi');
-        const eroEn = val('eroEn');
-        const downloadDate = val('downloadDate');
+        const btx = num('btx'), bty = num('bty');
+        const epicNo = val('epicNo').toUpperCase(), addressHi = val('addressHi'), addressEn = val('addressEn');
+        const eroHi = val('eroHi'), eroEn = val('eroEn'), downloadDate = val('downloadDate');
 
         if (epicNo) {
-          bCtx.save();
-          bCtx.textAlign = 'center';
-          bCtx.textBaseline = 'top';
-          bCtx.fillStyle = '#000000';
-          bCtx.font = '700 32px Inter, sans-serif';
-          bCtx.fillText(epicNo, 174, 480);
-          bCtx.restore();
+          ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#000000'; ctx.font = '700 32px Inter, sans-serif';
+          ctx.fillText(epicNo, 174, 480); ctx.restore();
         }
 
-        const rx = 365 + btx;
-        const maxW = 600;
-        let ry = 48 + bty;
-
-        bCtx.textAlign = 'left';
-        bCtx.textBaseline = 'top';
-        bCtx.fillStyle = '#000000';
-
-        if (addressHi) {
-          bCtx.font = '700 26px "Noto Sans Devanagari", Inter, sans-serif';
-          ry = drawWrappedText(bCtx, 'पता: ' + addressHi, rx, ry, maxW, 38);
-          ry += 18;
-        }
-
-        if (addressEn) {
-          bCtx.font = '700 25px Inter, sans-serif';
-          ry = drawWrappedText(bCtx, 'Address: ' + addressEn, rx, ry, maxW, 36);
-        }
-
+        const rx = 365 + btx, maxW = 600; let ry = 48 + bty;
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = '#000000';
+        if (addressHi) { ctx.font = '700 26px "Noto Sans Devanagari", Inter, sans-serif'; ry = drawWrappedText(ctx, 'पता: ' + addressHi, rx, ry, maxW, 38) + 18; }
+        if (addressEn) { ctx.font = '700 25px Inter, sans-serif'; ry = drawWrappedText(ctx, 'Address: ' + addressEn, rx, ry, maxW, 36); }
         let fy = Math.max(ry + 50, 385 + bty);
-
-        if (eroHi) {
-          bCtx.font = '700 25px "Noto Sans Devanagari", Inter, sans-serif';
-          fy = drawWrappedText(bCtx, 'निर्वाचक रजिस्ट्रीकरण अधिकारी, ' + eroHi, rx, fy, maxW, 35) + 6;
-        }
-
-        if (eroEn) {
-          bCtx.font = '700 23px Inter, sans-serif';
-          fy = drawWrappedText(bCtx, 'Electoral Registration Officer, ' + eroEn, rx, fy, maxW, 33) + 18;
-        }
-
-        if (downloadDate) {
-          bCtx.font = '700 25px Inter, sans-serif';
-          bCtx.fillText('Download Date -: ' + downloadDate, rx, fy);
-        }
+        if (eroHi) { ctx.font = '700 25px "Noto Sans Devanagari", Inter, sans-serif'; fy = drawWrappedText(ctx, 'निर्वाचक रजिस्ट्रीकरण अधिकारी, ' + eroHi, rx, fy, maxW, 35) + 6; }
+        if (eroEn) { ctx.font = '700 23px Inter, sans-serif'; fy = drawWrappedText(ctx, 'Electoral Registration Officer, ' + eroEn, rx, fy, maxW, 33) + 18; }
+        if (downloadDate) { ctx.font = '700 25px Inter, sans-serif'; ctx.fillText('Download Date -: ' + downloadDate, rx, fy); }
       }
 
       function renderAll() {
-        renderFront();
-        renderBack();
+        paintFront(fCtx);
+        paintFront(fsCtx);
+        paintBack(bCtx);
+        paintBack(bsCtx);
       }
 
-      // =========================================================
-      // AUTO ENGLISH -> HINDI TRANSLITERATION (Google Input Tools)
-      // =========================================================
       const hindiCache = new Map();
       const autoHindiToggle = document.getElementById('autoHindiToggle');
-
       async function transliterateWordToHindi(word) {
         if (!word || !/^[a-zA-Z]+$/.test(word)) return word;
         const key = word.toLowerCase();
         if (hindiCache.has(key)) return hindiCache.get(key);
         try {
-          const url = 'https://inputtools.google.com/request?text=' +
-            encodeURIComponent(word) +
-            '&itc=hi-t-i0-und&num=1&cp=0&cs=1&ie=utf-8&oe=utf-8&app=demopage';
-          const res = await fetch(url);
+          const res = await fetch('https://inputtools.google.com/request?text=' + encodeURIComponent(word) + '&itc=hi-t-i0-und&num=1&cp=0&cs=1&ie=utf-8&oe=utf-8&app=demopage');
           const data = await res.json();
-          if (data && data[0] === 'SUCCESS' && data[1] && data[1][0] && data[1][0][1] && data[1][0][1][0]) {
-            const hiWord = data[1][0][1][0];
-            hindiCache.set(key, hiWord);
-            return hiWord;
-          }
-        } catch (err) {}
+          if (data && data[0] === 'SUCCESS' && data[1]?.[0]?.[1]?.[0]) { hindiCache.set(key, data[1][0][1][0]); return data[1][0][1][0]; }
+        } catch (_) {}
         return word;
       }
 
       async function convertLastWordInField(el) {
-        if (!autoHindiToggle || !autoHindiToggle.checked) return;
-        const pos = el.selectionStart;
-        if (pos === null || pos === undefined) return;
-
-        const textBefore = el.value.slice(0, pos);
-        const match = textBefore.match(/([a-zA-Z]+)([\s,.\-\n])$/);
-        if (!match) return;
-
-        const engWord = match[1];
-        const delimiter = match[2];
-        const startIdx = pos - engWord.length - delimiter.length;
-
-        const hiWord = await transliterateWordToHindi(engWord);
-        if (hiWord === engWord) return;
-
+        if (!autoHindiToggle?.checked) return;
+        const pos = el.selectionStart; if (pos == null) return;
+        const match = el.value.slice(0, pos).match(/([a-zA-Z]+)([\s,.\-\n])$/); if (!match) return;
+        const engWord = match[1], delimiter = match[2], startIdx = pos - engWord.length - delimiter.length;
+        const hiWord = await transliterateWordToHindi(engWord); if (hiWord === engWord) return;
         if (el.value.slice(startIdx, pos) === engWord + delimiter) {
-          const currentCursor = el.selectionStart;
-          const diff = hiWord.length - engWord.length;
+          const cur = el.selectionStart;
           el.value = el.value.slice(0, startIdx) + hiWord + delimiter + el.value.slice(pos);
-          const newCursor = Math.max(0, currentCursor + diff);
-          el.setSelectionRange(newCursor, newCursor);
-          renderAll();
-        }
-      }
-
-      async function convertAllRemainingWordsOnBlur(el) {
-        if (!autoHindiToggle || !autoHindiToggle.checked) return;
-        const raw = el.value;
-        if (!/[a-zA-Z]/.test(raw)) return;
-
-        const tokens = raw.split(/([a-zA-Z]+)/);
-        let changed = false;
-        for (let i = 0; i < tokens.length; i++) {
-          if (/^[a-zA-Z]+$/.test(tokens[i])) {
-            const converted = await transliterateWordToHindi(tokens[i]);
-            if (converted !== tokens[i]) {
-              tokens[i] = converted;
-              changed = true;
-            }
-          }
-        }
-        if (changed) {
-          el.value = tokens.join('');
-          renderAll();
+          const next = Math.max(0, cur + (hiWord.length - engWord.length));
+          el.setSelectionRange(next, next); renderAll();
         }
       }
 
       function setupAutoHindiFields() {
-        const hindiFields = document.querySelectorAll('[data-hindi-auto="true"]');
-        hindiFields.forEach((el) => {
-          el.addEventListener('input', () => {
-            convertLastWordInField(el);
-          });
-          el.addEventListener('blur', () => {
-            convertAllRemainingWordsOnBlur(el);
-          });
+        document.querySelectorAll('[data-hindi-auto="true"]').forEach((el) => {
+          el.addEventListener('input', () => convertLastWordInField(el));
         });
-
-        if (autoHindiToggle) {
-          const labelSpan = autoHindiToggle.nextElementSibling;
-          autoHindiToggle.addEventListener('change', () => {
-            if (labelSpan) {
-              labelSpan.textContent = autoHindiToggle.checked
-                ? 'इंग्लिश → हिंदी टाइपिंग (ON)'
-                : 'इंग्लिश → हिंदी टाइपिंग (OFF)';
-            }
-            showToast(autoHindiToggle.checked ? 'ऑटो हिंदी टाइपिंग चालू है' : 'ऑटो हिंदी टाइपिंग बंद है');
-          });
-        }
       }
 
       function loadImageFromCandidates(candidates, label, onSuccess) {
-        let index = 0;
-        const tryNext = () => {
-          if (index >= candidates.length) {
-            showToast(label + ' इमेज लोड नहीं हो सकी (फ़ाइल नाम चेक करें)', true);
-            renderAll();
-            return;
-          }
-          const src = candidates[index++];
+        let i = 0;
+        const next = () => {
+          if (i >= candidates.length) { showToast(label + ' इमेज लोड नहीं हो सकी', true); renderAll(); return; }
           const img = new Image();
-          img.onload = () => onSuccess(img, src);
-          img.onerror = tryNext;
-          img.src = encodeURI(src) + '?v=' + Date.now();
+          img.onload = () => onSuccess(img);
+          img.onerror = next;
+          img.src = encodeURI(candidates[i++]) + '?v=' + Date.now();
         };
-        tryNext();
+        next();
       }
 
       function loadDefaultTemplates() {
-        loadImageFromCandidates(FRONT_CANDIDATES, 'फ्रंट', (img) => {
-          state.frontBg = img;
-          renderFront();
-        });
-
-        loadImageFromCandidates(BACK_CANDIDATES, 'बैक', (img) => {
-          state.backBg = img;
-          renderBack();
-        });
+        loadImageFromCandidates(FRONT_CANDIDATES, 'फ्रंट', (img) => { state.frontBg = img; renderAll(); });
+        loadImageFromCandidates(BACK_CANDIDATES, 'बैक', (img) => { state.backBg = img; renderAll(); });
       }
 
       function downloadCanvas(canvas, filename) {
-        const clickLink = (href) => {
+        canvas.toBlob((blob) => {
+          const href = blob ? URL.createObjectURL(blob) : canvas.toDataURL('image/png');
           const a = document.createElement('a');
-          a.style.display = 'none';
-          a.href = href;
-          a.download = filename;
-          document.body.appendChild(a);
-          a.click();
-          setTimeout(() => document.body.removeChild(a), 150);
-        };
-
-        try {
-          if (typeof canvas.toBlob === 'function') {
-            canvas.toBlob((blob) => {
-              if (!blob) {
-                clickLink(canvas.toDataURL('image/png'));
-                showToast('डाउनलोड शुरू हुआ!');
-                return;
-              }
-              const url = URL.createObjectURL(blob);
-              clickLink(url);
-              setTimeout(() => URL.revokeObjectURL(url), 1000);
-              showToast('डाउनलोड हो गया!');
-            }, 'image/png', 1.0);
-          } else {
-            clickLink(canvas.toDataURL('image/png'));
-            showToast('डाउनलोड हो गया!');
-          }
-        } catch (err) {
-          console.error(err);
-          showToast('डाउनलोड में समस्या आई', true);
-        }
+          a.href = href; a.download = filename; document.body.appendChild(a); a.click();
+          setTimeout(() => { document.body.removeChild(a); if (blob) URL.revokeObjectURL(href); }, 1000);
+          showToast('डाउनलोड शुरू हो गया!');
+        }, 'image/png', 1.0);
       }
 
+      function runFrontDownload() { downloadCanvas(frontCanvas, (val('epicNo') || 'e-EPIC').toUpperCase() + '_Front.png'); }
+      function runBackDownload() { downloadCanvas(backCanvas, (val('epicNo') || 'e-EPIC').toUpperCase() + '_Back.png'); }
+      function runBothDownload() {
+        const pad = 36, gap = 36, merged = document.createElement('canvas');
+        merged.width = pad * 2 + CARD_W * 2 + gap; merged.height = pad * 2 + CARD_H;
+        const mCtx = merged.getContext('2d');
+        mCtx.fillStyle = '#ffffff'; mCtx.fillRect(0, 0, merged.width, merged.height);
+        mCtx.drawImage(frontCanvas, pad, pad); mCtx.drawImage(backCanvas, pad + CARD_W + gap, pad);
+        downloadCanvas(merged, (val('epicNo') || 'e-EPIC').toUpperCase() + '_Front_Back_Print.png');
+      }
+
+      function guardedAction(fn) {
+        if (state.unlocked) fn();
+        else openCodeModal(fn);
+      }
+
+      document.getElementById('openCodeBtn').addEventListener('click', () => openCodeModal(null));
+      document.getElementById('closeModalBtn').addEventListener('click', closeCodeModal);
+      document.getElementById('cancelModalBtn').addEventListener('click', closeCodeModal);
+      document.getElementById('tokenInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') document.getElementById('verifyTokenBtn').click();
+      });
+      document.getElementById('verifyTokenBtn').addEventListener('click', () => {
+        const entered = document.getElementById('tokenInput').value;
+        if (!_v(entered)) {
+          document.getElementById('tokenError').classList.remove('hidden');
+          return;
+        }
+        state.unlocked = true;
+        applyLockUI();
+        const act = state.pendingAction;
+        closeCodeModal();
+        showToast('कोड वेरिफ़ाई हो गया — Preview Unlocked!');
+        if (typeof act === 'function') act();
+      });
+
+      document.getElementById('downloadFrontBtn').addEventListener('click', () => guardedAction(runFrontDownload));
+      document.getElementById('downloadBackBtn').addEventListener('click', () => guardedAction(runBackDownload));
+      document.getElementById('downloadBothBtn').addEventListener('click', () => guardedAction(runBothDownload));
+
+      document.getElementById('photoInput').addEventListener('focus', () => setSpotlightForField('photoInput'));
       document.getElementById('photoInput').addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
+        setSpotlightForField('photoInput');
+        const file = e.target.files?.[0]; if (!file) return;
         const reader = new FileReader();
-        reader.onload = (ev) => {
-          const img = new Image();
-          img.onload = () => {
-            state.photo = img;
-            renderFront();
-            showToast('फ़ोटो लग गई!');
-          };
-          img.src = ev.target.result;
-        };
+        reader.onload = (ev) => { const img = new Image(); img.onload = () => { state.photo = img; renderAll(); }; img.src = ev.target.result; };
         reader.readAsDataURL(file);
       });
+      document.getElementById('clearPhotoBtn').addEventListener('click', () => { state.photo = null; document.getElementById('photoInput').value = ''; renderAll(); });
 
-      document.getElementById('clearPhotoBtn').addEventListener('click', () => {
-        state.photo = null;
-        document.getElementById('photoInput').value = '';
-        renderFront();
-        showToast('फ़ोटो हट गई');
-      });
-
-      const fieldIds = [
-        'epicNo', 'nameHi', 'nameEn', 'fatherHi', 'fatherEn',
-        'gender', 'dob', 'addressHi', 'addressEn', 'eroHi', 'eroEn', 'downloadDate'
-      ];
-      fieldIds.forEach((id) => {
+      ['epicNo','nameHi','nameEn','fatherHi','fatherEn','gender','dob','addressHi','addressEn','eroHi','eroEn','downloadDate'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) {
-          el.addEventListener('input', renderAll);
-          el.addEventListener('change', renderAll);
+          el.addEventListener('focus', () => setSpotlightForField(id));
+          el.addEventListener('input', () => { setSpotlightForField(id); renderAll(); });
+          el.addEventListener('change', () => { setSpotlightForField(id); renderAll(); });
         }
       });
 
       document.getElementById('clearFormBtn').addEventListener('click', () => {
-        fieldIds.forEach((id) => {
-          const el = document.getElementById(id);
-          if (el) el.value = '';
-        });
-        state.photo = null;
-        document.getElementById('photoInput').value = '';
-        renderAll();
-        showToast('सभी फ़ील्ड साफ हो गए');
+        ['epicNo','nameHi','nameEn','fatherHi','fatherEn','gender','dob','addressHi','addressEn','eroHi','eroEn','downloadDate'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
+        state.photo = null; document.getElementById('photoInput').value = ''; renderAll();
       });
 
-      ['ftx', 'fty', 'px', 'py', 'btx', 'bty'].forEach((id) => {
-        const el = document.getElementById(id);
-        const span = document.getElementById(id + 'Val');
-        if (el) {
-          el.addEventListener('input', () => {
-            if (span) span.textContent = el.value;
-            renderAll();
-          });
-        }
+      ['ftx','fty','px','py','btx','bty'].forEach((id) => {
+        const el = document.getElementById(id), sp = document.getElementById(id + 'Val');
+        if (el) el.addEventListener('input', () => { if (sp) sp.textContent = el.value; renderAll(); });
       });
-
       document.getElementById('resetOffsetsBtn').addEventListener('click', () => {
-        ['ftx', 'fty', 'px', 'py', 'btx', 'bty'].forEach((id) => {
-          const el = document.getElementById(id);
-          const span = document.getElementById(id + 'Val');
-          if (el) el.value = '0';
-          if (span) span.textContent = '0';
-        });
+        ['ftx','fty','px','py','btx','bty'].forEach((id) => { const el = document.getElementById(id), sp = document.getElementById(id + 'Val'); if (el) el.value = '0'; if (sp) sp.textContent = '0'; });
         renderAll();
       });
 
-      document.getElementById('downloadFrontBtn').addEventListener('click', () => {
-        const epic = (val('epicNo') || 'e-EPIC').toUpperCase();
-        downloadCanvas(frontCanvas, epic + '_Front.png');
-      });
-
-      document.getElementById('downloadBackBtn').addEventListener('click', () => {
-        const epic = (val('epicNo') || 'e-EPIC').toUpperCase();
-        downloadCanvas(backCanvas, epic + '_Back.png');
-      });
-
-      document.getElementById('downloadBothBtn').addEventListener('click', () => {
-        const epic = (val('epicNo') || 'e-EPIC').toUpperCase();
-        const pad = 36;
-        const gap = 36;
-        const merged = document.createElement('canvas');
-        merged.width = pad * 2 + CARD_W * 2 + gap;
-        merged.height = pad * 2 + CARD_H;
-        const mCtx = merged.getContext('2d');
-        mCtx.fillStyle = '#ffffff';
-        mCtx.fillRect(0, 0, merged.width, merged.height);
-        mCtx.drawImage(frontCanvas, pad, pad);
-        mCtx.drawImage(backCanvas, pad + CARD_W + gap, pad);
-        mCtx.strokeStyle = '#94a3b8';
-        mCtx.lineWidth = 2;
-        mCtx.setLineDash([10, 6]);
-        mCtx.strokeRect(pad - 2, pad - 2, CARD_W + 4, CARD_H + 4);
-        mCtx.strokeRect(pad + CARD_W + gap - 2, pad - 2, CARD_W + 4, CARD_H + 4);
-        downloadCanvas(merged, epic + '_Front_Back_Print.png');
-      });
+      document.addEventListener('contextmenu', (e) => { e.preventDefault(); showToast('Right-click disabled', true); });
+      document.addEventListener('keydown', (e) => {
+        const k = (e.key || '').toUpperCase();
+        const blocked =
+          k === 'F12' || k === 'F13' ||
+          (e.ctrlKey && e.shiftKey && ['I', 'J', 'C', 'K'].includes(k)) ||
+          (e.ctrlKey && ['U', 'S', 'P'].includes(k)) ||
+          (e.metaKey && e.altKey && ['I', 'J', 'C'].includes(k));
+        if (blocked) {
+          e.preventDefault(); e.stopPropagation();
+          showToast('Shortcut blocked', true);
+          return false;
+        }
+      }, true);
 
       document.addEventListener('DOMContentLoaded', () => {
+        applyLockUI();
         setupAutoHindiFields();
         loadDefaultTemplates();
         renderAll();
-        if (document.fonts && document.fonts.ready) {
-          document.fonts.ready.then(renderAll).catch(() => {});
-        }
       });
     })();
   </script>
