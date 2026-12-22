@@ -205,16 +205,23 @@
           </div>
 
           <div>
-            <label for="fatherHi" class="block text-xs font-semibold text-slate-700 mb-1">
-              पिता/पति का नाम (हिंदी में) <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded">Eng → हिंदी</span>
-            </label>
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <label for="fatherHi" class="block text-xs font-semibold text-slate-700">
+                पिता/पति का नाम (हिंदी) <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded">Eng → हिंदी</span>
+              </label>
+              <select id="relationType" aria-label="पिता या पति चुनें"
+                class="text-xs font-bold text-indigo-900 bg-indigo-50 border border-indigo-300 rounded-lg px-2 py-0.5 focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer">
+                <option value="father" selected>पिता (Father)</option>
+                <option value="husband">पति (Husband)</option>
+              </select>
+            </div>
             <input id="fatherHi" type="text" value="" placeholder="इंग्लिश में लिखें + Space दबाएँ" autocomplete="off" data-hindi-auto="true"
               class="w-full px-3 py-2 text-sm rounded-xl border border-indigo-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none" />
           </div>
 
           <div>
-            <label for="fatherEn" class="block text-xs font-semibold text-slate-700 mb-1">Father's/Husband's Name (English)</label>
-            <input id="fatherEn" type="text" value="" placeholder="Enter father's/husband's name" autocomplete="off"
+            <label for="fatherEn" class="block text-xs font-semibold text-slate-700 mb-1">Father's / Husband's Name (English)</label>
+            <input id="fatherEn" type="text" value="" placeholder="Enter father's or husband's name" autocomplete="off"
               class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none" />
           </div>
 
@@ -252,7 +259,7 @@
           <div>
             <label for="addressEn" class="block text-xs font-semibold text-slate-700 mb-1">Address (English)</label>
             <textarea id="addressEn" rows="2" placeholder="Enter full address in English (H.No., Village/City, District, PIN)"
-              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none resize-none"></textarea>
+              class="w-full px-3 py-2 text-sm rounded-xl border border-emerald-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none resize-none"></textarea>
           </div>
 
           <div>
@@ -272,7 +279,7 @@
           <div>
             <label for="downloadDate" class="block text-xs font-semibold text-slate-700 mb-1">डाउनलोड दिनांक / Download Date *</label>
             <input id="downloadDate" type="text" value="" placeholder="DD-MM-YYYY" autocomplete="off"
-              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none" />
+              class="w-full px-3 py-2 text-sm rounded-xl border border-emerald-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none" />
           </div>
         </div>
       </div>
@@ -435,6 +442,7 @@
         epicNo:       { side: 'front', x: 16, y: 31, r: 135 },
         nameHi:       { side: 'front', x: 48, y: 42, r: 155 },
         nameEn:       { side: 'front', x: 48, y: 49, r: 155 },
+        relationType: { side: 'front', x: 48, y: 56, r: 155 },
         fatherHi:     { side: 'front', x: 48, y: 56, r: 155 },
         fatherEn:     { side: 'front', x: 48, y: 63, r: 155 },
         gender:       { side: 'front', x: 48, y: 71, r: 145 },
@@ -449,6 +457,15 @@
 
       function val(id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; }
       function num(id) { const el = document.getElementById(id); return el ? parseInt(el.value, 10) || 0 : 0; }
+
+      function getRelationLabels() {
+        const isHusband = val('relationType') === 'husband';
+        return {
+          hi: isHusband ? 'पति का नाम: ' : 'पिता का नाम: ',
+          en: isHusband ? "Husband's Name: " : "Father's Name: ",
+          qr: isHusband ? 'HUSBAND' : 'FATHER'
+        };
+      }
 
       function clearMissingMarks() {
         document.querySelectorAll('.field-missing').forEach((el) => el.classList.remove('field-missing'));
@@ -629,12 +646,13 @@
       function drawScannableQR(ctx) {
         if (typeof window.qrcode !== 'function') return;
         const epicNo = val('epicNo').toUpperCase(), nameEn = val('nameEn'), fatherEn = val('fatherEn'), gender = val('gender'), dob = val('dob');
+        const rel = getRelationLabels();
         let qrPayload = 'https://voters.eci.gov.in/';
         if (epicNo || nameEn || fatherEn || dob) {
           const parts = [];
           if (epicNo) parts.push('EPIC:' + epicNo);
           if (nameEn) parts.push('NAME:' + nameEn);
-          if (fatherEn) parts.push('FATHER:' + fatherEn);
+          if (fatherEn) parts.push(rel.qr + ':' + fatherEn);
           if (gender) parts.push('GENDER:' + gender.split('/').pop().trim());
           if (dob) parts.push('DOB:' + dob);
           qrPayload = parts.join(' | ');
@@ -663,6 +681,7 @@
         const ftx = num('ftx'), fty = num('fty'), pxOff = num('px'), pyOff = num('py');
         const epicNo = val('epicNo').toUpperCase(), nameHi = val('nameHi'), nameEn = val('nameEn');
         const fatherHi = val('fatherHi'), fatherEn = val('fatherEn'), gender = val('gender'), dob = val('dob');
+        const rel = getRelationLabels();
 
         const px = 36 + pxOff, py = 240 + pyOff, pw = 246, ph = 326;
         if (state.photo) { ctx.save(); ctx.fillStyle = '#ffffff'; ctx.fillRect(px - 2, py - 2, pw + 4, ph + 4); drawImageCover(ctx, state.photo, px, py, pw, ph); ctx.restore(); }
@@ -683,8 +702,8 @@
         ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = '#000000';
         if (nameHi) { ctx.font = '700 26px "Noto Sans Devanagari", Inter, sans-serif'; ctx.fillText('नाम: ' + nameHi, tx, ty); } ty += 42;
         if (nameEn) { ctx.font = '700 25px Inter, sans-serif'; ctx.fillText('Name: ' + nameEn, tx, ty); } ty += 46;
-        if (fatherHi) { ctx.font = '700 25px "Noto Sans Devanagari", Inter, sans-serif'; ctx.fillText('पिता का नाम: ' + fatherHi, tx, ty); } ty += 42;
-        if (fatherEn) { ctx.font = '700 24px Inter, sans-serif'; ctx.fillText("Father's Name: " + fatherEn, tx, ty); } ty += 48;
+        if (fatherHi) { ctx.font = '700 25px "Noto Sans Devanagari", Inter, sans-serif'; ctx.fillText(rel.hi + fatherHi, tx, ty); } ty += 42;
+        if (fatherEn) { ctx.font = '700 24px Inter, sans-serif'; ctx.fillText(rel.en + fatherEn, tx, ty); } ty += 48;
         if (gender) { ctx.font = '700 24px "Noto Sans Devanagari", Inter, sans-serif'; ctx.fillText('लिंग / Gender: ' + gender, tx, ty); } ty += 44;
         if (dob) {
           ctx.font = '700 23px "Noto Sans Devanagari", Inter, sans-serif'; ctx.fillText('जन्म तिथि / आयु:', tx, ty); ty += 38;
@@ -844,7 +863,7 @@
       });
       document.getElementById('clearPhotoBtn').addEventListener('click', () => { state.photo = null; document.getElementById('photoInput').value = ''; renderAll(); });
 
-      ['epicNo','nameHi','nameEn','fatherHi','fatherEn','gender','dob','addressHi','addressEn','eroHi','eroEn','downloadDate'].forEach((id) => {
+      ['epicNo','nameHi','nameEn','relationType','fatherHi','fatherEn','gender','dob','addressHi','addressEn','eroHi','eroEn','downloadDate'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) {
           el.addEventListener('focus', () => setSpotlightForField(id));
@@ -855,6 +874,8 @@
 
       document.getElementById('clearFormBtn').addEventListener('click', () => {
         ['epicNo','nameHi','nameEn','fatherHi','fatherEn','gender','dob','addressHi','addressEn','eroHi','eroEn','downloadDate'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
+        const relEl = document.getElementById('relationType');
+        if (relEl) relEl.value = 'father';
         state.photo = null; document.getElementById('photoInput').value = ''; clearMissingMarks(); renderAll();
       });
 
